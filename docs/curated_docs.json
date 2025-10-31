@@ -1,0 +1,228 @@
+[
+  {
+    "id": "doc_001",
+    "category": "Invoicing",
+    "question": "How do I create an invoice using the PayPal API?",
+    "answer": "To create an invoice:\n\n**Endpoint:** POST /v2/invoicing/invoices\n\n**Required Fields:**\n- detail.invoice_number: Unique invoice ID\n- detail.currency_code: 3-letter currency code (e.g., 'USD')\n- primary_recipients[0].billing_info.email_address: Customer email\n- items[0]: At least one line item with name, quantity, and unit_amount\n\n**Example:**\n```json\n{\n  \"detail\": {\n    \"invoice_number\": \"INV-2025-001\",\n    \"currency_code\": \"USD\"\n  },\n  \"primary_recipients\": [{\n    \"billing_info\": {\"email_address\": \"customer@example.com\"}\n  }],\n  \"items\": [{\n    \"name\": \"Service\",\n    \"quantity\": \"1\",\n    \"unit_amount\": {\"currency_code\": \"USD\", \"value\": \"100.00\"}\n  }]\n}\n```\n\n**Response:** Returns invoice with ID in DRAFT status.\n**Next Step:** Use paypal_send_invoice to send it to customer.",
+    "keywords": ["create invoice", "new invoice", "invoice api", "draft invoice"],
+    "source": "PayPal Invoicing API v2",
+    "related_tools": ["paypal_create_invoice", "paypal_send_invoice"]
+  },
+  {
+    "id": "doc_002",
+    "category": "Invoicing",
+    "question": "How do I send an invoice after creating it?",
+    "answer": "To send an invoice:\n\n**Endpoint:** POST /v2/invoicing/invoices/{invoice_id}/send\n\n**Steps:**\n1. Create invoice first (it will be in DRAFT status)\n2. Get the invoice_id from creation response\n3. Send using the send endpoint\n\n**Optional Parameters:**\n- subject: Custom email subject\n- note: Additional message to recipient\n- send_to_recipient: Set to true to send immediately\n\n**What Happens:**\n- Invoice status changes from DRAFT to SENT\n- Email sent to primary_recipients\n- Customer can view and pay online\n\n**Tools:** Use paypal_send_invoice with the invoice_id",
+    "keywords": ["send invoice", "email invoice", "deliver invoice"],
+    "source": "PayPal Invoicing API v2",
+    "related_tools": ["paypal_send_invoice", "paypal_show_invoice_details"]
+  },
+  {
+    "id": "doc_003",
+    "category": "Invoicing",
+    "question": "How do I cancel an invoice?",
+    "answer": "To cancel an invoice:\n\n**Endpoint:** POST /v2/invoicing/invoices/{invoice_id}/cancel\n\n**Requirements:**\n- Invoice must be in SENT, PARTIALLY_PAID, or PAYMENT_PENDING status\n- Cannot cancel PAID, REFUNDED, or CANCELLED invoices\n\n**Parameters:**\n- subject: Email subject for cancellation notice\n- note: Reason for cancellation (shown to customer)\n- send_to_invoicer: Notify yourself\n- send_to_recipient: Notify customer\n\n**Effect:**\n- Invoice status → CANCELLED\n- Customer notified via email\n- No further payments can be made\n\n**Tool:** Use paypal_cancel_invoice",
+    "keywords": ["cancel invoice", "void invoice", "delete invoice"],
+    "source": "PayPal Invoicing API v2",
+    "related_tools": ["paypal_cancel_invoice"]
+  },
+  {
+    "id": "doc_004",
+    "category": "Invoicing",
+    "question": "What fields are required to create an invoice?",
+    "answer": "**Required Fields:**\n\n1. **detail.invoice_number** - Unique identifier for tracking\n2. **detail.currency_code** - ISO 4217 currency (USD, EUR, GBP, etc.)\n3. **primary_recipients[0].billing_info.email_address** - Customer's email\n4. **items[0]** - At least one line item containing:\n   - name: Item description\n   - quantity: Number of units\n   - unit_amount: Price per unit with currency_code and value\n\n**Optional but Recommended:**\n- detail.invoice_date: When invoice was issued\n- detail.payment_term: Due date configuration\n- invoicer: Your business information\n- detail.note: Additional instructions\n\n**Example Minimal Invoice:**\nSee paypal_create_invoice tool for working example.",
+    "keywords": ["invoice fields", "required fields", "invoice parameters"],
+    "source": "PayPal Invoicing API v2",
+    "related_tools": ["paypal_create_invoice"]
+  },
+  {
+    "id": "doc_005",
+    "category": "Invoicing",
+    "question": "How do I list all invoices?",
+    "answer": "To list invoices:\n\n**Endpoint:** GET /v2/invoicing/invoices\n\n**Query Parameters:**\n- page: Page number (default: 1)\n- page_size: Results per page (1-100, default: 20)\n- total_required: Include total count (true/false)\n\n**Filters:**\n- invoice_date_range: Filter by date (start_date, end_date)\n- status: Filter by status (DRAFT, SENT, PAID, CANCELLED, etc.)\n- total_amount_range: Filter by amount\n\n**Response:** Returns array of invoices with summary info.\n\n**Tool:** Use paypal_list_invoices",
+    "keywords": ["list invoices", "get invoices", "all invoices", "invoice history"],
+    "source": "PayPal Invoicing API v2",
+    "related_tools": ["paypal_list_invoices", "paypal_show_invoice_details"]
+  },
+  {
+    "id": "doc_006",
+    "category": "Payments",
+    "question": "What is the difference between authorize and capture?",
+    "answer": "**Authorize vs Capture:**\n\n**AUTHORIZE:**\n- Holds funds on customer's payment method\n- Does NOT charge immediately\n- Valid for 3-29 days (depending on card type)\n- Use when: Item not yet shipped, hotel reservation, pre-orders\n\n**CAPTURE:**\n- Actually charges the authorized amount\n- Money transferred to your account\n- Can capture full or partial amount\n- Use when: Item ships, service delivered\n\n**Two Approaches:**\n\n1. **Two-Step (Authorize → Capture):**\n   - Create order with intent=AUTHORIZE\n   - Customer approves\n   - Capture later when ready\n\n2. **One-Step (Direct Capture):**\n   - Create order with intent=CAPTURE\n   - Charges immediately on approval\n\n**Tools:** paypal_authorize_payment, paypal_capture_payment",
+    "keywords": ["authorize vs capture", "payment authorization", "hold funds", "charge payment"],
+    "source": "PayPal Payments Concepts",
+    "related_tools": ["paypal_authorize_payment", "paypal_capture_payment"]
+  },
+  {
+    "id": "doc_007",
+    "category": "Payments",
+    "question": "How do I create a payment?",
+    "answer": "To create a payment for immediate capture:\n\n**Endpoint:** POST /v2/payments/payment\n\n**Required Fields:**\n- intent: 'CAPTURE' for immediate payment\n- purchase_units[0].amount: Amount with currency_code and value\n- payer: Customer information (optional if approval flow)\n\n**Payment Flow:**\n1. Create payment with intent=CAPTURE\n2. Customer approves (via PayPal redirect or direct)\n3. Payment captured automatically\n4. You receive payment confirmation\n\n**Example:**\n```json\n{\n  \"intent\": \"CAPTURE\",\n  \"purchase_units\": [{\n    \"amount\": {\"currency_code\": \"USD\", \"value\": \"100.00\"}\n  }]\n}\n```\n\n**Tool:** Use paypal_create_payment",
+    "keywords": ["create payment", "process payment", "charge payment", "payment api"],
+    "source": "PayPal Payments API",
+    "related_tools": ["paypal_create_payment", "paypal_show_payment_details"]
+  },
+  {
+    "id": "doc_008",
+    "category": "Payments",
+    "question": "How do I refund a payment?",
+    "answer": "To refund a captured payment:\n\n**Endpoint:** POST /v2/payments/captures/{capture_id}/refund\n\n**Parameters:**\n- amount: Optional - for partial refunds\n  - If omitted, refunds full amount\n  - If specified, must be ≤ captured amount\n- note_to_payer: Reason shown to customer\n\n**Requirements:**\n- Payment must be captured (not just authorized)\n- Must be within refund period (180 days for most)\n- Available balance to cover refund\n\n**Partial Refunds:**\nYou can refund multiple times until full amount is refunded.\n\n**Tool:** Use paypal_refund_payment (if available) or paypal_refund_capture",
+    "keywords": ["refund payment", "return money", "partial refund", "full refund"],
+    "source": "PayPal Payments API",
+    "related_tools": ["paypal_refund_capture"]
+  },
+  {
+    "id": "doc_009",
+    "category": "Payments",
+    "question": "How do I void an authorization?",
+    "answer": "To void (cancel) an authorization:\n\n**Endpoint:** POST /v2/payments/authorizations/{authorization_id}/void\n\n**What it does:**\n- Releases the hold on funds\n- Customer's funds become available again\n- Cannot be captured after voiding\n- Irreversible action\n\n**When to use:**\n- Order cancelled before shipping\n- Customer requested cancellation\n- Item out of stock\n- Authorization about to expire\n\n**Difference from Capture:**\n- Void: Releases hold, no charge\n- Capture: Charges the held funds\n\n**Tool:** Use paypal_void_authorization",
+    "keywords": ["void authorization", "cancel authorization", "release hold", "cancel payment"],
+    "source": "PayPal Payments API",
+    "related_tools": ["paypal_void_authorization"]
+  },
+  {
+    "id": "doc_010",
+    "category": "Payments",
+    "question": "How do I reauthorize a payment?",
+    "answer": "To reauthorize an expiring authorization:\n\n**Endpoint:** POST /v2/payments/authorizations/{authorization_id}/reauthorize\n\n**When to use:**\n- Original authorization about to expire\n- Need more time before capture\n- Delayed shipping or fulfillment\n\n**Requirements:**\n- Original authorization must still be valid\n- Amount can be same or different (within limits)\n- Not all payment methods support reauthorization\n\n**Parameters:**\n- amount: Same or updated amount\n\n**Result:**\n- New authorization created\n- Old authorization voided\n- New 29-day authorization period\n\n**Tool:** Use paypal_reauthorize_payment",
+    "keywords": ["reauthorize", "extend authorization", "renew authorization"],
+    "source": "PayPal Payments API",
+    "related_tools": ["paypal_reauthorize_payment"]
+  },
+  {
+    "id": "doc_011",
+    "category": "Orders",
+    "question": "How do I create an order?",
+    "answer": "To create an order:\n\n**Endpoint:** POST /v2/checkout/orders\n\n**Required Fields:**\n- intent: 'CAPTURE' or 'AUTHORIZE'\n- purchase_units[0].amount: Total amount with currency_code and value\n\n**Payment Intents:**\n- CAPTURE: Charge immediately on approval\n- AUTHORIZE: Hold funds, capture later\n\n**Example:**\n```json\n{\n  \"intent\": \"CAPTURE\",\n  \"purchase_units\": [{\n    \"amount\": {\n      \"currency_code\": \"USD\",\n      \"value\": \"100.00\"\n    },\n    \"description\": \"Order description\"\n  }]\n}\n```\n\n**Response:** Returns order with ID and approval links.\n**Next:** Customer approves, then you capture/authorize.\n\n**Tool:** Use paypal_create_order",
+    "keywords": ["create order", "new order", "order api", "checkout"],
+    "source": "PayPal Orders API v2",
+    "related_tools": ["paypal_create_order", "paypal_capture_order"]
+  },
+  {
+    "id": "doc_012",
+    "category": "Orders",
+    "question": "What is the order lifecycle?",
+    "answer": "**Order Status Flow:**\n\n1. **CREATED** - Order created, awaiting customer approval\n   ↓ (Customer approves)\n2. **APPROVED** - Customer approved, ready to capture/authorize\n   ↓ (Merchant captures)\n3. **COMPLETED** - Payment captured, order fulfilled\n\n**Alternative Paths:**\n- CREATED → VOIDED (Cancelled before approval)\n- APPROVED → VOIDED (Cancelled after approval, before capture)\n- APPROVED → PAYER_ACTION_REQUIRED (3DS or additional verification needed)\n\n**For AUTHORIZE Intent:**\n- APPROVED → Authorize → COMPLETED (when captured)\n\n**Key Actions by Status:**\n- CREATED: Can update or void\n- APPROVED: Can capture, authorize, or void\n- COMPLETED: Can refund\n- VOIDED: No further action possible",
+    "keywords": ["order lifecycle", "order status", "order flow", "order states"],
+    "source": "PayPal Orders API v2",
+    "related_tools": ["paypal_create_order", "paypal_show_order_details", "paypal_capture_order"]
+  },
+  {
+    "id": "doc_013",
+    "category": "Orders",
+    "question": "How do I capture an order?",
+    "answer": "To capture (charge) an approved order:\n\n**Endpoint:** POST /v2/checkout/orders/{order_id}/capture\n\n**Requirements:**\n- Order must be in APPROVED status\n- Order created with intent=CAPTURE\n- Customer has approved the order\n\n**What Happens:**\n- Funds transferred from customer to your account\n- Order status → COMPLETED\n- capture_id returned for refund reference\n\n**Partial Capture:**\nNot supported. Capture is all-or-nothing for orders.\n(Use Authorizations API for partial captures)\n\n**Response:** Contains capture details and payer information.\n\n**Tool:** Use paypal_capture_order",
+    "keywords": ["capture order", "charge order", "complete order", "finalize order"],
+    "source": "PayPal Orders API v2",
+    "related_tools": ["paypal_capture_order", "paypal_show_order_details"]
+  },
+  {
+    "id": "doc_014",
+    "category": "Orders",
+    "question": "How do I update an order?",
+    "answer": "To update an order:\n\n**Endpoint:** PATCH /v2/checkout/orders/{order_id}\n\n**When Allowed:**\n- Order in CREATED or APPROVED status\n- Before capture/authorization\n\n**Updatable Fields:**\n- amount: Change order total\n- description: Update description\n- custom_id: Update reference ID\n- invoice_id: Link to invoice\n- Items in purchase_units\n\n**Cannot Update:**\n- COMPLETED orders\n- VOIDED orders\n- After capture\n\n**Format:** JSON Patch operations\n```json\n[{\n  \"op\": \"replace\",\n  \"path\": \"/purchase_units/@reference_id=='default'/amount\",\n  \"value\": {\"currency_code\": \"USD\", \"value\": \"150.00\"}\n}]\n```\n\n**Tool:** Use paypal_update_order",
+    "keywords": ["update order", "modify order", "change order", "edit order"],
+    "source": "PayPal Orders API v2",
+    "related_tools": ["paypal_update_order", "paypal_show_order_details"]
+  },
+  {
+    "id": "doc_015",
+    "category": "Subscriptions",
+    "question": "How do I create a subscription plan?",
+    "answer": "To create a subscription plan:\n\n**Endpoint:** POST /v1/billing/plans\n\n**Required Fields:**\n- product_id: Link to a product (create product first)\n- name: Plan name\n- billing_cycles: Array of billing cycle definitions\n- payment_preferences: Payment failure handling\n\n**Billing Cycle Structure:**\n```json\n{\n  \"tenure_type\": \"REGULAR\",\n  \"sequence\": 1,\n  \"total_cycles\": 12,\n  \"frequency\": {\n    \"interval_unit\": \"MONTH\",\n    \"interval_count\": 1\n  },\n  \"pricing_scheme\": {\n    \"fixed_price\": {\"currency_code\": \"USD\", \"value\": \"10.00\"}\n  }\n}\n```\n\n**Intervals:** DAY, WEEK, MONTH, YEAR\n\n**Tool:** Use paypal_create_subscription_plan",
+    "keywords": ["create plan", "subscription plan", "billing plan", "recurring plan"],
+    "source": "PayPal Subscriptions API v1",
+    "related_tools": ["paypal_create_subscription_plan", "paypal_list_subscription_plans"]
+  },
+  {
+    "id": "doc_016",
+    "category": "Subscriptions",
+    "question": "How do I create a subscription?",
+    "answer": "To subscribe a customer to a plan:\n\n**Endpoint:** POST /v1/billing/subscriptions\n\n**Required Fields:**\n- plan_id: ID of the subscription plan\n\n**Optional Fields:**\n- subscriber: Customer information\n- application_context: Redirect URLs\n- start_time: When subscription starts\n- custom_id: Your reference ID\n\n**Flow:**\n1. Create subscription with plan_id\n2. Get approval URL from response\n3. Redirect customer to approve\n4. Customer approves subscription\n5. Subscription becomes ACTIVE\n6. Automatic billing begins\n\n**Response:** Contains subscription_id and approval links.\n\n**Tool:** Use paypal_create_subscription",
+    "keywords": ["create subscription", "subscribe", "new subscription", "recurring payment"],
+    "source": "PayPal Subscriptions API v1",
+    "related_tools": ["paypal_create_subscription", "paypal_show_subscription_details"]
+  },
+  {
+    "id": "doc_017",
+    "category": "Subscriptions",
+    "question": "How do I cancel a subscription?",
+    "answer": "To cancel a subscription:\n\n**Endpoint:** POST /v1/billing/subscriptions/{subscription_id}/cancel\n\n**Required:**\n- reason: Cancellation reason (shown to subscriber)\n\n**Effect:**\n- Subscription status → CANCELLED\n- No more billing cycles\n- Customer notified\n- Irreversible - cannot reactivate\n\n**When to Use:**\n- Customer requests cancellation\n- Service discontinued\n- Payment failures exhausted\n\n**Alternative:** Use suspend instead if temporary.\n\n**Response:** 204 No Content on success.\n\n**Tool:** Use paypal_cancel_subscription",
+    "keywords": ["cancel subscription", "stop subscription", "end subscription", "terminate subscription"],
+    "source": "PayPal Subscriptions API v1",
+    "related_tools": ["paypal_cancel_subscription", "paypal_suspend_subscription"]
+  },
+  {
+    "id": "doc_018",
+    "category": "Subscriptions",
+    "question": "What billing cycles are supported?",
+    "answer": "**Billing Cycle Intervals:**\n\n**interval_unit options:**\n- DAY: Daily billing\n- WEEK: Weekly billing\n- MONTH: Monthly billing (most common)\n- YEAR: Annual billing\n\n**interval_count:**\n- Number of units between billing\n- Examples:\n  - {unit: MONTH, count: 1} = Monthly\n  - {unit: WEEK, count: 2} = Bi-weekly\n  - {unit: MONTH, count: 3} = Quarterly\n  - {unit: YEAR, count: 1} = Annual\n\n**Cycle Types:**\n- TRIAL: Free or discounted trial period\n- REGULAR: Standard recurring billing\n\n**total_cycles:**\n- Number of times to bill (0 = infinite)\n\n**Common Patterns:**\n- 7-day trial then monthly\n- Weekly subscription\n- Annual billing",
+    "keywords": ["billing cycles", "subscription frequency", "billing interval", "recurring frequency"],
+    "source": "PayPal Subscriptions API v1",
+    "related_tools": ["paypal_create_subscription_plan"]
+  },
+  {
+    "id": "doc_019",
+    "category": "Disputes",
+    "question": "How do I respond to a dispute?",
+    "answer": "To respond to a dispute:\n\n**Endpoint:** POST /v1/customer/disputes/{dispute_id}/provide-evidence\n\n**Evidence Types:**\n- PROOF_OF_FULFILLMENT: Tracking info, delivery confirmation\n- PROOF_OF_REFUND_OR_REPLACEMENT: Refund receipt\n- PROOF_OF_DELIVERY_SIGNATURE: Signed delivery proof\n- PROOF_OF_RECEIPT_COPY: Item received acknowledgment\n- RETURN_POLICY: Your return/refund policy\n- BILLING_AGREEMENT: Customer agreement\n- PROOF_OF_COMPLETION: Service completion proof\n\n**Required Info:**\n- evidence_type: Type from list above\n- notes: Your explanation (max 2000 chars)\n- evidence_info: Supporting documents\n\n**Documents:**\nUpload using disputes file upload API first, then reference in evidence.\n\n**Timeline:** Respond within dispute deadline (usually 10 days).",
+    "keywords": ["dispute response", "chargeback", "dispute evidence", "resolve dispute"],
+    "source": "PayPal Disputes API",
+    "related_tools": ["paypal_show_dispute_details"]
+  },
+  {
+    "id": "doc_020",
+    "category": "Disputes",
+    "question": "How do I accept a claim?",
+    "answer": "To accept a customer's claim:\n\n**Endpoint:** POST /v1/customer/disputes/{dispute_id}/accept-claim\n\n**Parameters:**\n- note: Optional explanation\n- accept_claim_reason: Reason for accepting\n  - REASON_NOT_SET\n  - DID_NOT_SHIP_ITEM\n  - NOT_AS_DESCRIBED\n  - REFUND_ISSUED\n  - OTHER\n\n**What Happens:**\n- Dispute resolved in customer's favor\n- Refund processed to customer\n- Cannot appeal after accepting\n- Dispute closed\n\n**When to Accept:**\n- Mistake on your end\n- Customer is right\n- Not worth fighting\n- Want to maintain customer relationship\n\n**Tool:** Use paypal_accept_dispute_claim",
+    "keywords": ["accept claim", "accept dispute", "refund dispute", "close dispute"],
+    "source": "PayPal Disputes API",
+    "related_tools": ["paypal_accept_dispute_claim", "paypal_show_dispute_details"]
+  },
+  {
+    "id": "doc_021",
+    "category": "Webhooks",
+    "question": "How do I set up webhooks?",
+    "answer": "To create a webhook:\n\n**Endpoint:** POST /v1/notifications/webhooks\n\n**Required Fields:**\n- url: Your HTTPS endpoint to receive events\n- event_types: Array of events to subscribe to\n\n**Example:**\n```json\n{\n  \"url\": \"https://yourdomain.com/webhooks/paypal\",\n  \"event_types\": [\n    {\"name\": \"PAYMENT.CAPTURE.COMPLETED\"},\n    {\"name\": \"BILLING.SUBSCRIPTION.CREATED\"}\n  ]\n}\n```\n\n**Requirements:**\n- URL must be HTTPS\n- Must return 200 OK within 10 seconds\n- Verify webhook signature\n\n**Common Events:**\n- PAYMENT.CAPTURE.COMPLETED\n- CHECKOUT.ORDER.APPROVED\n- BILLING.SUBSCRIPTION.CREATED\n\n**Tool:** Use paypal_create_webhook",
+    "keywords": ["create webhook", "setup webhook", "webhook subscription", "event notification"],
+    "source": "PayPal Webhooks API",
+    "related_tools": ["paypal_create_webhook", "paypal_list_webhooks"]
+  },
+  {
+    "id": "doc_022",
+    "category": "Webhooks",
+    "question": "How do I verify webhook signatures?",
+    "answer": "To verify webhook authenticity:\n\n**Headers to Check:**\n- PAYPAL-TRANSMISSION-ID\n- PAYPAL-TRANSMISSION-TIME\n- PAYPAL-TRANSMISSION-SIG\n- PAYPAL-CERT-URL\n- PAYPAL-AUTH-ALGO\n\n**Verification Steps:**\n1. Get webhook ID from your webhooks list\n2. Construct verification string:\n   `transmission_id|transmission_time|webhook_id|crc32(body)`\n3. Get certificate from PAYPAL-CERT-URL\n4. Verify signature using certificate and algorithm\n\n**OR Use PayPal SDK:**\nMost SDKs have built-in verification:\n```python\nfrom paypal import WebhookEvent\nWebhookEvent.verify(headers, body, webhook_id)\n```\n\n**Security:**\nALWAYS verify signatures to prevent spoofing.",
+    "keywords": ["verify webhook", "webhook signature", "webhook security", "validate webhook"],
+    "source": "PayPal Webhooks API",
+    "related_tools": []
+  },
+  {
+    "id": "doc_023",
+    "category": "Webhooks",
+    "question": "What webhook events are available?",
+    "answer": "**Common Webhook Events:**\n\n**Payments:**\n- PAYMENT.AUTHORIZATION.CREATED\n- PAYMENT.AUTHORIZATION.VOIDED\n- PAYMENT.CAPTURE.COMPLETED\n- PAYMENT.CAPTURE.REFUNDED\n\n**Orders:**\n- CHECKOUT.ORDER.APPROVED\n- CHECKOUT.ORDER.COMPLETED\n\n**Invoicing:**\n- INVOICING.INVOICE.PAID\n- INVOICING.INVOICE.CANCELLED\n\n**Subscriptions:**\n- BILLING.SUBSCRIPTION.CREATED\n- BILLING.SUBSCRIPTION.ACTIVATED\n- BILLING.SUBSCRIPTION.CANCELLED\n- BILLING.SUBSCRIPTION.SUSPENDED\n- BILLING.SUBSCRIPTION.PAYMENT.FAILED\n\n**Disputes:**\n- CUSTOMER.DISPUTE.CREATED\n- CUSTOMER.DISPUTE.RESOLVED\n\n**Full List:**\nSee PayPal developer docs for complete event catalog (100+ events).",
+    "keywords": ["webhook events", "event types", "webhook list", "available events"],
+    "source": "PayPal Webhooks API",
+    "related_tools": ["paypal_create_webhook"]
+  },
+  {
+    "id": "doc_024",
+    "category": "General",
+    "question": "What is HATEOAS in PayPal API?",
+    "answer": "**HATEOAS (Hypermedia As The Engine Of Application State):**\n\n**What it is:**\nPayPal API responses include 'links' array with related actions.\n\n**Example Response:**\n```json\n{\n  \"id\": \"INV2-XXXX\",\n  \"status\": \"DRAFT\",\n  \"links\": [\n    {\"href\": \".../invoices/INV2-XXXX\", \"rel\": \"self\", \"method\": \"GET\"},\n    {\"href\": \".../invoices/INV2-XXXX/send\", \"rel\": \"send\", \"method\": \"POST\"},\n    {\"href\": \".../invoices/INV2-XXXX\", \"rel\": \"delete\", \"method\": \"DELETE\"}\n  ]\n}\n```\n\n**Benefits:**\n- Discover available actions\n- No need to construct URLs manually\n- API changes don't break your app\n- Self-documenting responses\n\n**Usage:**\nFind link with desired 'rel', use its 'href' and 'method'.",
+    "keywords": ["hateoas", "hypermedia", "api links", "response links"],
+    "source": "PayPal API Concepts",
+    "related_tools": []
+  },
+  {
+    "id": "doc_025",
+    "category": "General",
+    "question": "How do I handle PayPal API errors?",
+    "answer": "**Error Response Structure:**\n```json\n{\n  \"name\": \"ERROR_NAME\",\n  \"message\": \"Descriptive message\",\n  \"debug_id\": \"xxxxx\",\n  \"details\": [\n    {\n      \"field\": \"field_name\",\n      \"issue\": \"Problem description\",\n      \"location\": \"body\"\n    }\n  ]\n}\n```\n\n**Common HTTP Status Codes:**\n- 400: Bad Request - Invalid data\n- 401: Unauthorized - Auth failed\n- 403: Forbidden - No permission\n- 404: Not Found - Resource doesn't exist\n- 422: Unprocessable - Validation failed\n- 429: Too Many Requests - Rate limited\n- 500: Internal Server Error - PayPal issue\n\n**Handling:**\n1. Check status code\n2. Parse error name and message\n3. Check details array for field-specific errors\n4. Use debug_id when contacting support\n5. Implement retry logic for 429, 500, 503\n\n**Best Practices:**\n- Log debug_id\n- Display user-friendly messages\n- Retry transient errors\n- Validate before API call",
+    "keywords": ["api errors", "error handling", "error codes", "debug errors"],
+    "source": "PayPal API Error Handling",
+    "related_tools": []
+  }
+]
+
